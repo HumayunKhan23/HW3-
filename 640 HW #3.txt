@@ -1,0 +1,337 @@
+---------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\humay\Documents\640 HW #2.txt
+  log type:  text
+ opened on:  13 Nov 2025, 12:20:12
+
+. 
+. * ECON 640 – HW3 Q2 — Part (a) single sample
+. 
+. clear all
+
+. set more off
+
+. set seed 1
+
+. 
+. * ---- params ----
+. local G   50
+
+. local T   10
+
+. local rho 0.5
+
+. local alpha 0
+
+. local beta  1
+
+. 
+. * ---- panel skeleton ----
+. set obs `G'
+number of observations (_N) was 0, now 50
+
+. gen id = _n
+
+. expand `T'
+(450 observations created)
+
+. bys id: gen t = _n
+
+. xtset id t
+       panel variable:  id (strongly balanced)
+        time variable:  t, 1 to 10
+                delta:  1 unit
+
+. sort id t
+
+. 
+. * ---- cluster heteroskedasticity: sigma_i ~ U[0.5,2] ----
+. bys id: gen sigma_i = runiform(0.5, 2)
+
+. bys id: replace sigma_i = sigma_i[1]
+(450 real changes made)
+
+. 
+. * ---- shocks, AR(1) errors (loop-free) ----
+. gen eps = rnormal()
+
+. by id (t): gen u = .
+(500 missing values generated)
+
+. by id (t): replace u = sigma_i*eps if _n==1
+(50 real changes made)
+
+. by id (t): replace u = `rho'*u[_n-1] + sigma_i*eps if _n>1
+(450 real changes made)
+
+. 
+. * ---- regressor and outcome ----
+. gen x = rnormal()
+
+. gen y = `alpha' + `beta'*x + u
+
+. 
+. * ---- estimates ----
+. reg y x
+
+      Source |       SS           df       MS      Number of obs   =       500
+-------------+----------------------------------   F(1, 498)       =    148.18
+       Model |  338.723885         1  338.723885   Prob > F        =    0.0000
+    Residual |  1138.37668       498  2.28589695   R-squared       =    0.2293
+-------------+----------------------------------   Adj R-squared   =    0.2278
+       Total |  1477.10057       499  2.96012138   Root MSE        =    1.5119
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .8699377    .071465    12.17   0.000     .7295276    1.010348
+       _cons |  -.1365934   .0676448    -2.02   0.044    -.2694977    -.003689
+------------------------------------------------------------------------------
+
+. di as txt "OLS:   b=" %6.3f _b[x] "  SE(usual)=" %6.3f _se[x]
+OLS:   b= 0.870  SE(usual)= 0.071
+
+. 
+. reg y x, vce(cluster id)
+
+Linear regression                               Number of obs     =        500
+                                                F(1, 49)          =     159.47
+                                                Prob > F          =     0.0000
+                                                R-squared         =     0.2293
+                                                Root MSE          =     1.5119
+
+                                    (Std. Err. adjusted for 50 clusters in id)
+------------------------------------------------------------------------------
+             |               Robust
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .8699377   .0688898    12.63   0.000     .7314985    1.008377
+       _cons |  -.1365934   .0781764    -1.75   0.087    -.2936946    .0205079
+------------------------------------------------------------------------------
+
+. di as txt "C-OLS: b=" %6.3f _b[x] "  SE(cluster)=" %6.3f _se[x]
+C-OLS: b= 0.870  SE(cluster)= 0.069
+
+. 
+. xtgls y x, panels(hetero) corr(ar1)
+
+Cross-sectional time-series FGLS regression
+
+Coefficients:  generalized least squares
+Panels:        heteroskedastic
+Correlation:   common AR(1) coefficient for all panels  (0.3959)
+
+Estimated covariances      =        50          Number of obs     =        500
+Estimated autocorrelations =         1          Number of groups  =         50
+Estimated coefficients     =         2          Time periods      =         10
+                                                Wald chi2(1)      =     427.58
+                                                Prob > chi2       =     0.0000
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      z    P>|z|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |    .908296   .0439259    20.68   0.000     .8222029    .9943891
+       _cons |  -.0850091   .0675492    -1.26   0.208     -.217403    .0473849
+------------------------------------------------------------------------------
+
+. di as txt "GLS:   b=" %6.3f _b[x] "  SE(GLS)=" %6.3f _se[x]
+GLS:   b= 0.908  SE(GLS)= 0.044
+
+. 
+. *Using one simulated panel (G=50, T=10, ρ=0.5), OLS and clustered OLS deliver similar point estimates near the true β=1, but the clus
+> tered SE is appropriately larger than the conventional OLS SE due to within-cluster correlation and heteroskedasticity. GLS/FGLS, whi
+> ch models an AR(1) within panels with panel-level heteroskedasticity, yields a slightly different β̂ (0.908) and the smallest SE (0.0
+> 44), reflecting efficiency gains when the maintained error structure is correct. Overall, inference based on clustered SEs is more co
+> nservative than OLS, and GLS/FGLS is most efficient under the DGP.
+. 
+. 
+. 
+. * Q2(b) Monte Carlo
+. clear all
+
+. set more off
+
+. set seed 987654
+
+. 
+. cap mkdir "results"
+
+. 
+. cap program drop one_rep
+
+. program define one_rep, rclass
+  1.     version 16.1
+  2.     * Positional order: G T rho alpha beta
+.     args G T Rho A B
+  3.     local G   = real("`G'")
+  4.     local T   = real("`T'")
+  5.     local Rho = real("`Rho'")
+  6.     local A   = real("`A'")
+  7.     local B   = real("`B'")
+  8. 
+.     clear
+  9.     set obs `G'
+ 10.     gen id = _n
+ 11.     expand `T'
+ 12.     bysort id: gen t = _n
+ 13.     xtset id t
+ 14.     sort id t
+ 15. 
+.     * sigma_i ~ U[0.5,2] (cluster hetero)
+.     bysort id: gen sigma_i = runiform(0.5, 2)
+ 16.     bysort id: replace sigma_i = sigma_i[1]
+ 17. 
+.     * AR(1) errors (loop-free)
+.     gen eps = rnormal()
+ 18.     by id (t): gen u = .
+ 19.     by id (t): replace u = sigma_i*eps if _n==1
+ 20.     by id (t): replace u = `Rho'*u[_n-1] + sigma_i*eps if _n>1
+ 21. 
+.     * regressor & outcome
+.     gen x = rnormal()
+ 22.     gen y = `A' + `B'*x + u
+ 23. 
+.     * OLS (usual SE)
+.     quietly reg y x
+ 24.     return scalar b_ols  = _b[x]
+ 25.     return scalar se_ols = _se[x]
+ 26. 
+.     * OLS with clustered SEs
+.     quietly reg y x, vce(cluster id)
+ 27.     return scalar se_clu = _se[x]
+ 28. 
+.     * GLS/FGLS
+.     capture noisily xtgls y x, panels(hetero) corr(ar1)
+ 29.     if (_rc==0) {
+ 30.         return scalar b_gls  = _b[x]
+ 31.         return scalar se_gls = _se[x]
+ 32.     }
+ 33.     else {
+ 34.         return scalar b_gls  = .
+ 35.         return scalar se_gls = .
+ 36.     }
+ 37. end
+
+. 
+. * Smoke test: ONE replication
+. one_rep 50 10 0.5 0 1
+number of observations (_N) was 0, now 50
+(450 observations created)
+       panel variable:  id (strongly balanced)
+        time variable:  t, 1 to 10
+                delta:  1 unit
+(450 real changes made)
+(500 missing values generated)
+(50 real changes made)
+(450 real changes made)
+
+Cross-sectional time-series FGLS regression
+
+Coefficients:  generalized least squares
+Panels:        heteroskedastic
+Correlation:   common AR(1) coefficient for all panels  (0.4194)
+
+Estimated covariances      =        50          Number of obs     =        500
+Estimated autocorrelations =         1          Number of groups  =         50
+Estimated coefficients     =         2          Time periods      =         10
+                                                Wald chi2(1)      =     664.69
+                                                Prob > chi2       =     0.0000
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      z    P>|z|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .9673409   .0375207    25.78   0.000     .8938016     1.04088
+       _cons |   .0089072   .0645855     0.14   0.890    -.1176781    .1354925
+------------------------------------------------------------------------------
+
+. return list
+
+scalars:
+             r(se_gls) =  .0375207293984074
+              r(b_gls) =  .967340901076199
+             r(se_clu) =  .0617924375582798
+             r(se_ols) =  .068996760055291
+              r(b_ols) =  .9531328517579635
+
+. 
+. * Monte Carlo: 1000 reps
+. simulate ///
+>     b_ols=r(b_ols) se_ols=r(se_ols) ///
+>     se_clu=r(se_clu) b_gls=r(b_gls) se_gls=r(se_gls), ///
+>     reps(1000) nodots: ///
+>     one_rep 50 10 0.5 0 1
+
+      command:  one_rep 50 10 0.5 0 1
+        b_ols:  r(b_ols)
+       se_ols:  r(se_ols)
+       se_clu:  r(se_clu)
+        b_gls:  r(b_gls)
+       se_gls:  r(se_gls)
+
+
+. 
+. * Save draws and make plots/summary
+. tempfile sim
+
+. save `sim', replace
+(note: file C:\Users\humay\AppData\Local\Temp\ST_3918_000001.tmp not found)
+file C:\Users\humay\AppData\Local\Temp\ST_3918_000001.tmp saved
+
+. export delimited using "results/partB_sim_draws.csv", replace
+file results/partB_sim_draws.csv saved
+
+. 
+. use `sim', clear
+(simulate: one_rep)
+
+. gen bias_ols = b_ols - 1
+
+. gen bias_gls = b_gls - 1
+
+. 
+. preserve
+
+. collapse (mean) mean_b_ols=b_ols mean_b_gls=b_gls ///
+>                  mean_bias_ols=bias_ols mean_bias_gls=bias_gls ///
+>                  mean_se_ols=se_ols mean_se_clu=se_clu mean_se_gls=se_gls
+
+. export delimited using "results/partB_summary_means.csv", replace
+file results/partB_summary_means.csv saved
+
+. restore
+
+. 
+. histogram b_ols, normal width(0.02) ///
+>     title("β̂ distribution: OLS") xtitle("β̂") xline(1, lpattern(dash))
+(bin=22, start=.78331506, width=.02)
+
+. graph export "results/hist_beta_ols.png", replace width(1600)
+(file results/hist_beta_ols.png written in PNG format)
+
+. 
+. histogram b_gls if !missing(b_gls), normal width(0.02) ///
+>     title("β̂ distribution: GLS/FGLS") xtitle("β̂") xline(1, lpattern(dash))
+(bin=15, start=.85667765, width=.02)
+
+. graph export "results/hist_beta_gls.png", replace width(1600)
+(file results/hist_beta_gls.png written in PNG format)
+
+. 
+. twoway (kdensity b_ols) (kdensity b_gls if !missing(b_gls)), ///
+>     legend(order(1 "OLS" 2 "GLS/FGLS")) ///
+>     title("Kernel densities of β̂") xtitle("β̂")
+
+. graph export "results/kdensity_beta_ols_vs_gls.png", replace width(1600)
+(file results/kdensity_beta_ols_vs_gls.png written in PNG format)
+
+. 
+. di as txt "Saved: results/partB_sim_draws.csv, partB_summary_means.csv, and figures."
+Saved: results/partB_sim_draws.csv, partB_summary_means.csv, and figures.
+
+. 
+. log close
+      name:  <unnamed>
+       log:  C:\Users\humay\Documents\640 HW #2.txt
+  log type:  text
+ closed on:  13 Nov 2025, 12:23:07
+---------------------------------------------------------------------------------------------------------------------------------------
