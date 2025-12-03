@@ -1,0 +1,323 @@
+---------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\humay\Documents\hw_4_log.txt
+  log type:  text
+ opened on:   2 Dec 2025, 13:02:11
+
+. 
+. *Part A
+. 
+. sysuse auto, clear
+(1978 Automobile Data)
+
+. 
+. * OLS
+. quietly reg price weight mpg
+
+. eststo ols
+
+. 
+. estat hettest 
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of price
+
+         chi2(1)      =    14.78
+         Prob > chi2  =   0.0001
+
+. 
+. /*
+> 
+> chi-squared =  14.78
+> Prob > chi-squared = 0.0001
+> 
+> We can reject the null hypothesis and assume heteroskedasticity.
+> 
+> */
+. 
+. 
+. 
+. * OLS white
+. quietly reg price weight mpg, robust
+
+. 
+. eststo white
+
+. 
+. esttab ols white, se drop(_cons) b(%9.3f) mtitles("OLS" "White")
+
+--------------------------------------------
+                      (1)             (2)   
+                      OLS           White   
+--------------------------------------------
+weight              1.747**         1.747*  
+                  (0.641)         (0.778)   
+
+mpg               -49.512         -49.512   
+                 (86.156)        (95.807)   
+--------------------------------------------
+N                      74              74   
+--------------------------------------------
+Standard errors in parentheses
+* p<0.05, ** p<0.01, *** p<0.001
+
+. 
+.         
+. 
+end of do-file
+
+. do "C:\Users\humay\AppData\Local\Temp\STD4e40_000000.tmp"
+
+. sysuse nlsw88, clear
+(NLSW, 1988 extract)
+
+. 
+. * OLS
+. quietly regress wage age collgrad if !missing(occupation)
+
+. eststo ols
+
+. 
+. * Cluster-robust
+. quietly regress wage age collgrad, cluster(occupation)
+
+. eststo cluster
+
+. 
+. esttab ols cluster, se drop(_cons) b(%9.3f) mtitles("OLS" "Cluster")
+
+--------------------------------------------
+                      (1)             (2)   
+                      OLS         Cluster   
+--------------------------------------------
+age                -0.067          -0.067   
+                  (0.038)         (0.043)   
+
+collgrad            3.633***        3.633***
+                  (0.276)         (0.675)   
+--------------------------------------------
+N                    2237            2237   
+--------------------------------------------
+Standard errors in parentheses
+* p<0.05, ** p<0.01, *** p<0.001
+
+. 
+end of do-file
+
+. do "C:\Users\humay\AppData\Local\Temp\STD4e40_000000.tmp"
+
+. bcuse cps91, clear
+
+Contains data from http://fmwww.bc.edu/ec-p/data/wooldridge/cps91.dta
+  obs:         5,634                          
+ vars:            24                          20 May 2002 11:05
+---------------------------------------------------------------------------------------------------------------------------------------
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------
+husage          byte    %8.0g                 husband's age
+husunion        byte    %8.0g                 =1 if hus. in union
+husearns        int     %8.0g                 hus. weekly earns
+huseduc         byte    %8.0g                 husband's yrs schooling
+husblck         byte    %8.0g                 =1 if hus. black
+hushisp         byte    %8.0g                 =1 if hus. hispanic
+hushrs          byte    %8.0g                 hus. weekly hours
+kidge6          byte    %8.0g                 =1 if have child >= 6
+earns           float   %8.0g                 wife's weekly earnings
+age             byte    %8.0g                 wife's age
+black           byte    %8.0g                 =1 if wife black
+educ            byte    %8.0g                 wife's yrs schooling
+hispanic        byte    %8.0g                 =1 if wife hispanic
+union           byte    %8.0g                 =1 if wife in union
+faminc          float   %9.0g                 annual family income
+husexp          byte    %8.0g                 huseduc - husage - 6
+exper           byte    %8.0g                 age - educ - 6
+kidlt6          byte    %8.0g                 =1 if have child < 6
+hours           int     %9.0g                 wife's weekly hours
+expersq         int     %8.0g                 exper^2
+nwifeinc        float   %9.0g                 non-wife inc, $1000s
+inlf            byte    %8.0g                 =1 if wife in labor force
+hrwage          float   %9.0g                 earns/hours
+lwage           float   %9.0g                 log(hrwage)
+---------------------------------------------------------------------------------------------------------------------------------------
+Sorted by: 
+
+. 
+. * linear-log
+. gen lnexper = ln(exper)
+(20 missing values generated)
+
+. quietly reg hrwage lnexper
+
+. eststo linlog
+
+. 
+. *linear
+. quietly reg hrwage exper
+
+. eststo linear
+
+. 
+. esttab linear linlog, se drop(_cons) b(%9.3f)
+
+--------------------------------------------
+                      (1)             (2)   
+                   hrwage          hrwage   
+--------------------------------------------
+exper              -0.018                   
+                  (0.012)                   
+
+lnexper                             0.046   
+                                  (0.189)   
+--------------------------------------------
+N                    3286            3276   
+--------------------------------------------
+Standard errors in parentheses
+* p<0.05, ** p<0.01, *** p<0.001
+
+. 
+end of do-file
+
+. do "C:\Users\humay\AppData\Local\Temp\STD4e40_000000.tmp"
+
+. bcuse bwght2, clear
+
+Contains data from http://fmwww.bc.edu/ec-p/data/wooldridge/bwght2.dta
+  obs:         1,832                          
+ vars:            23                          24 May 2002 08:47
+---------------------------------------------------------------------------------------------------------------------------------------
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------
+mage            byte    %10.0g                mother's age, years
+meduc           byte    %10.0g                mother's educ, years
+monpre          byte    %10.0g                month prenatal care began
+npvis           byte    %10.0g                total number of prenatal visits
+fage            byte    %10.0g                father's age, years
+feduc           byte    %10.0g                father's educ, years
+bwght           int     %10.0g                birth weight, grams
+omaps           byte    %10.0g                one minute apgar score
+fmaps           byte    %10.0g                five minute apgar score
+cigs            byte    %10.0g                avg cigarettes per day
+drink           byte    %10.0g                avg drinks per week
+lbw             byte    %9.0g                 =1 if bwght <= 2000
+vlbw            byte    %9.0g                 =1 if bwght <= 1500
+male            byte    %9.0g                 =1 if baby male
+mwhte           byte    %9.0g                 =1 if mother white
+mblck           byte    %9.0g                 =1 if mother black
+moth            byte    %9.0g                 =1 if mother is other
+fwhte           byte    %9.0g                 =1 if father white
+fblck           byte    %9.0g                 =1 if father black
+foth            byte    %9.0g                 =1 if father is other
+lbwght          float   %9.0g                 log(bwght)
+magesq          int     %9.0g                 mage^2
+npvissq         int     %9.0g                 npvis^2
+---------------------------------------------------------------------------------------------------------------------------------------
+Sorted by: 
+
+. quietly logit lbw cigs mage
+
+. eststo logit
+
+. quietly margins, dydx(cigs) post
+
+. eststo  margcigs
+
+. 
+. quietly logit lbw cigs mage
+
+. quietly margins, dydx(mage) post
+
+. eststo margmage
+
+. 
+. esttab logit margcigs margmage, se drop(_cons) b(%9.3f) ///
+>     mtitles("Logit" "M.E." "M.E.")
+
+------------------------------------------------------------
+                      (1)             (2)             (3)   
+                    Logit            M.E.            M.E.   
+------------------------------------------------------------
+main                                                        
+cigs                0.042           0.001                   
+                  (0.032)         (0.000)                   
+
+mage               -0.067                          -0.001   
+                  (0.042)                         (0.001)   
+------------------------------------------------------------
+N                    1722            1722            1722   
+------------------------------------------------------------
+Standard errors in parentheses
+* p<0.05, ** p<0.01, *** p<0.001
+
+. 
+. /*
+> ------------------------------------------------------------
+>                       (1)             (2)             (3)   
+>                     Logit           M.E.              M.E   
+> ------------------------------------------------------------
+> main                                                        
+> cigs                0.042           0.001                   
+>                   (0.032)         (0.000)                   
+> 
+> mage               -0.067                          -0.001   
+>                   (0.042)                         (0.001)   
+> ------------------------------------------------------------
+> N                    1722            1722            1722   
+> ------------------------------------------------------------
+> 
+> The logit coefficients are in log odds so the marginal effects give 
+> better interpretation. The marginal effect for cigarettes (0.001) 
+> means that smoking one more cigarette per day increases the probability 
+> of low birth weight by about 0.1 percentage points. For maternal age, 
+> the marginal effect (–0.001) suggests that each additional year slightly 
+> reduces this probability by about 0.1 percentage points. Both effects 
+> are small and not statistically strong.
+> 
+> */
+. 
+end of do-file
+
+. do "C:\Users\humay\AppData\Local\Temp\STD4e40_000000.tmp"
+
+. clear all
+
+. set more off
+
+. *log close
+. log using "hw_4_log.txt", replace
+log file already open
+r(604);
+
+end of do-file
+
+r(604);
+
+. do "C:\Users\humay\AppData\Local\Temp\STD4e40_000000.tmp"
+
+. clear all
+
+. set more off
+
+. *log close
+. log using "hw4_log.txt", replace
+log file already open
+r(604);
+
+end of do-file
+
+r(604);
+
+. do "C:\Users\humay\AppData\Local\Temp\STD4e40_000000.tmp"
+
+. clear all
+
+. set more off
+
+. log close
+      name:  <unnamed>
+       log:  C:\Users\humay\Documents\hw_4_log.txt
+  log type:  text
+ closed on:   2 Dec 2025, 13:11:04
+---------------------------------------------------------------------------------------------------------------------------------------
